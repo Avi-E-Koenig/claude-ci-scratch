@@ -1,0 +1,31 @@
+name: ci
+on: pull_request
+permissions: { actions: write, contents: read }
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mode=$(cat mode); echo "mode=$mode"
+          if [ "$mode" = fail ]; then exit 1; fi
+          if [ "$mode" = cancel ]; then gh run cancel ${{ github.run_id }} -R ${{ github.repository }}; sleep 120; fi
+        env: { GH_TOKEN: "${{ github.token }}" }
+  b:
+    runs-on: ubuntu-latest
+    if: ${{ !contains(github.head_ref, 'skip') }}
+    steps: [ { run: echo ok } ]
+  backend-tests:
+    name: Backend tests
+    needs: [a, b]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo '${{ toJSON(needs) }}'
+          [ "${{ needs.a.result }}" = success ] && [ "${{ needs.b.result }}" = success ] || { echo "a=${{ needs.a.result }} b=${{ needs.b.result }}"; exit 1; }
+  naive:
+    name: naive-aggregator
+    needs: [a, b]
+    runs-on: ubuntu-latest
+    steps: [ { run: echo naive-ok } ]
